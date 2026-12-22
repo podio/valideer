@@ -326,8 +326,9 @@ def adapts(**schemas):
     @decorator
     def adapting(func, *args, **kwargs):
         adapted = validate(inspect.getcallargs(func, *args, **kwargs), adapt=True)
+        argspec = get_full_argspec(func)
         # Both argument spec APIs start with the same three fields.
-        positional, varargs, keywords = get_full_argspec(func)[:3]
+        positional, varargs, keywords = argspec[:3]
 
         if varargs is keywords is None:
             # optimization for the common no varargs, no keywords case
@@ -342,7 +343,10 @@ def adapts(**schemas):
 
         adapted_posargs = [adapted[arg] for arg in positional]
         adapted_posargs.extend(adapted_varargs)
-        return func(*adapted_posargs, **adapted_keywords)
+        adapted_kwonly = {arg: adapted[arg] for arg in getattr(argspec, "kwonlyargs", ())
+                          if arg in adapted}
+        adapted_kwonly.update(adapted_keywords)
+        return func(*adapted_posargs, **adapted_kwonly)
 
     return adapting
 

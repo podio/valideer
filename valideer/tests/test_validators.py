@@ -6,7 +6,7 @@ import json
 import re
 import unittest
 import valideer as V
-from valideer.compat import Mapping, Sequence, long, unicode, xrange, string_types, int_types
+from valideer.compat import PY2, Mapping, Sequence, long, unicode, xrange, string_types, int_types
 
 
 class Fraction(V.Type):
@@ -1016,6 +1016,21 @@ class TestPythonCompatibility(unittest.TestCase):
         with self.assertRaises(V.ValidationError) as error:
             capture("1", "3", "5", "bad")
         self.assertTrue(str(error.exception).endswith("(at extra[1])"))
+
+    @unittest.skipIf(PY2, "keyword-only parameters require Python 3")
+    def test_adapts_keyword_only_with_varargs(self):
+        namespace = {}
+        exec("""
+def capture(count, *extra, limit="10", offset, **options):
+    return count, extra, limit, offset, options
+""", namespace)
+        as_int = V.AdaptBy(int, traps=(ValueError, TypeError))
+        capture = V.adapts(limit=as_int, offset=as_int,
+                           options=V.Mapping("string", as_int))(namespace["capture"])
+
+        self.assertEqual(capture(1, 2, limit="3", offset="4", step="5"),
+                         (1, (2,), 3, 4, {"step": 5}))
+        self.assertEqual(capture(1, 2, offset="4"), (1, (2,), 10, 4, {}))
 
 
 class TestValidatorModuleParse(TestValidator):

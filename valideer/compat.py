@@ -4,6 +4,8 @@ PY2 = sys.version_info[0] == 2
 PY3 = sys.version_info[0] == 3
 
 if PY2:  # pragma: no cover
+    from collections import Mapping, Sequence
+    from inspect import getargspec as get_full_argspec
     string_types = basestring
     int_types = (int, long)
     from itertools import izip, imap
@@ -12,6 +14,8 @@ if PY2:  # pragma: no cover
     xrange = xrange
     iteritems = dict.iteritems
 else:  # pragma: no cover
+    from collections.abc import Mapping, Sequence
+    from inspect import getfullargspec as get_full_argspec
     string_types = str
     int_types = (int,)
     izip = zip

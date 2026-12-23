@@ -4,7 +4,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="valideer",
-    version="0.4.2",
+    version="0.4.3",
     description="Lightweight data validation and adaptation library for Python",
     long_description=open("README.rst").read(),
     url="https://github.com/podio/valideer",
@@ -24,6 +24,7 @@ setup(
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.3",
         "Programming Language :: Python :: 3.4",
+        "Programming Language :: Python :: 3.14",
         "Topic :: Software Development :: Libraries :: Python Modules",
         "License :: OSI Approved :: MIT License",
     ],

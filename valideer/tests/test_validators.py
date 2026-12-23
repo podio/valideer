@@ -6,7 +6,7 @@ import json
 import re
 import unittest
 import valideer as V
-from valideer.compat import long, unicode, xrange, string_types, int_types
+from valideer.compat import PY2, Mapping, Sequence, long, unicode, xrange, string_types, int_types
 
 
 class Fraction(V.Type):
@@ -942,8 +942,8 @@ class TestValidator(unittest.TestCase):
         V.set_name_for_types("integer", int, long)
         V.set_name_for_types("number", float)
         V.set_name_for_types("string", str, unicode)
-        V.set_name_for_types("array", list, collections.Sequence)
-        V.set_name_for_types("object", dict, collections.Mapping)
+        V.set_name_for_types("array", list, Sequence)
+        V.set_name_for_types("object", dict, Mapping)
 
         self._testValidation({"+foo": "number",
                               "?bar": ["integer"],
@@ -984,6 +984,53 @@ class TestValidator(unittest.TestCase):
                     if error:
                         error_repr = ex.to_string(error_value_repr)
                         self.assertEqual(error_repr, error, "Actual error: %r" % error_repr)
+
+
+class TestPythonCompatibility(unittest.TestCase):
+
+    def test_nested_mapping_sequence_validation(self):
+        validator = V.Mapping("string", [("integer", "string")])
+        value = collections.OrderedDict([("items", [(1, "one")])])
+
+        self.assertEqual(validator.validate(value), value)
+        self.assertIsInstance(validator.validate(value), collections.OrderedDict)
+        self.assertFalse(validator.is_valid([("items", [])]))
+        self.assertFalse(validator.is_valid({"items": "not a sequence"}))
+        with self.assertRaises(V.ValidationError) as error:
+            validator.validate({"items": [(1, "one"), ("2", "two")]})
+        self.assertTrue(str(error.exception).endswith("(at items[1][0])"))
+
+    def test_adapts_binding_and_defaults(self):
+        as_int = V.AdaptBy(int, traps=(ValueError, TypeError))
+
+        @V.adapts(count=as_int, limit=as_int, extra=[as_int],
+                  options=V.Mapping("string", as_int))
+        def capture(count, limit="2", *extra, **options):
+            return count, limit, extra, options
+
+        self.assertEqual(capture("1"), (1, 2, (), {}))
+        self.assertEqual(capture("1", limit="3", offset="4"), (1, 3, (), {"offset": 4}))
+        self.assertEqual(capture("1", "3", "5", offset="4"), (1, 3, (5,), {"offset": 4}))
+        self.assertRaises(TypeError, capture)
+        self.assertRaises(TypeError, capture, "1", count="2")
+        with self.assertRaises(V.ValidationError) as error:
+            capture("1", "3", "5", "bad")
+        self.assertTrue(str(error.exception).endswith("(at extra[1])"))
+
+    @unittest.skipIf(PY2, "keyword-only parameters require Python 3")
+    def test_adapts_keyword_only_with_varargs(self):
+        namespace = {}
+        exec("""
+def capture(count, *extra, limit="10", offset, **options):
+    return count, extra, limit, offset, options
+""", namespace)
+        as_int = V.AdaptBy(int, traps=(ValueError, TypeError))
+        capture = V.adapts(limit=as_int, offset=as_int,
+                           options=V.Mapping("string", as_int))(namespace["capture"])
+
+        self.assertEqual(capture(1, 2, limit="3", offset="4", step="5"),
+                         (1, (2,), 3, 4, {"step": 5}))
+        self.assertEqual(capture(1, 2, offset="4"), (1, (2,), 10, 4, {}))
 
 
 class TestValidatorModuleParse(TestValidator):

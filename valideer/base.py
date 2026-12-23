@@ -2,7 +2,7 @@ import inspect
 from contextlib import contextmanager
 from threading import RLock
 from decorator import decorator
-from .compat import with_metaclass, iteritems
+from .compat import get_full_argspec, with_metaclass, iteritems
 
 __all__ = [
     "ValidationError", "SchemaError", "Validator", "accepts", "returns", "adapts",
@@ -326,22 +326,27 @@ def adapts(**schemas):
     @decorator
     def adapting(func, *args, **kwargs):
         adapted = validate(inspect.getcallargs(func, *args, **kwargs), adapt=True)
-        argspec = inspect.getargspec(func)
+        argspec = get_full_argspec(func)
+        # Both argument spec APIs start with the same three fields.
+        positional, varargs, keywords = argspec[:3]
 
-        if argspec.varargs is argspec.keywords is None:
+        if varargs is keywords is None:
             # optimization for the common no varargs, no keywords case
             return func(**adapted)
 
-        adapted_varargs = adapted.pop(argspec.varargs, ())
-        adapted_keywords = adapted.pop(argspec.keywords, {})
+        adapted_varargs = adapted.pop(varargs, ())
+        adapted_keywords = adapted.pop(keywords, {})
         if not adapted_varargs:  # keywords only
             if adapted_keywords:
                 adapted.update(adapted_keywords)
             return func(**adapted)
 
-        adapted_posargs = [adapted[arg] for arg in argspec.args]
+        adapted_posargs = [adapted[arg] for arg in positional]
         adapted_posargs.extend(adapted_varargs)
-        return func(*adapted_posargs, **adapted_keywords)
+        adapted_kwonly = {arg: adapted[arg] for arg in getattr(argspec, "kwonlyargs", ())
+                          if arg in adapted}
+        adapted_kwonly.update(adapted_keywords)
+        return func(*adapted_posargs, **adapted_kwonly)
 
     return adapting
 

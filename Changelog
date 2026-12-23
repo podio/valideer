@@ -1,5 +1,5 @@
-Unreleased
-==========
+0.4.3
+=====
 - Fixed validator and ``@adapts`` compatibility with CPython 3.14.
 
 0.4.2
